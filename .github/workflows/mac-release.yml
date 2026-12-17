@@ -1,0 +1,85 @@
+name: NotepadNext para Mac (zip + instalador)
+
+# Compila o app e o voicelab num Mac da GitHub e publica o zip na release "mac-latest".
+# Roda a cada push no branch principal do app ou manualmente (Actions ▸ Run workflow).
+
+on:
+  push:
+    branches: [notepadnext-v0.3]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mac-release
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15          # Apple Silicon (arm64)
+    timeout-minutes: 90
+    env:
+      RELEASE_TAG: mac-latest
+      PKG: NotepadNext-mac
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar Qt
+        uses: jdpurcell/install-qt-action@v5
+        with:
+          version: "6.8"
+          host: mac
+          target: desktop
+          arch: clang_64
+          modules: qt5compat
+          cache: true
+
+      - name: Instalar Ninja
+        run: brew install ninja || true
+
+      - name: Compilar o app
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+                -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 \
+                -DAPP_DISTRIBUTION=zip
+          cmake --build build --parallel
+          cmake --build build --target install_local
+          macdeployqt build/install/NotepadNext.app
+          # Traduções dos diálogos do próprio Qt (botões, caixas de arquivo)
+          mkdir -p build/install/NotepadNext.app/Contents/translations
+          cp "$(qtpaths6 --query QT_INSTALL_TRANSLATIONS 2>/dev/null || qtpaths --query QT_INSTALL_TRANSLATIONS)"/qtbase_pt_BR.qm \
+             build/install/NotepadNext.app/Contents/translations/ || true
+          codesign --force --deep --sign - build/install/NotepadNext.app
+
+      - name: Compilar o voicelab
+        working-directory: tools/voicelab
+        run: |
+          set -o pipefail
+          swift build -c release 2>&1 | tail -40
+
+      - name: Montar o zip
+        run: |
+          mkdir -p "$PKG"
+          ditto build/install/NotepadNext.app "$PKG/NotepadNext.app"
+          cp tools/voicelab/.build/release/voicelab "$PKG/voicelab"
+          cp scripts/instalar-mac.sh "$PKG/instalar.sh"
+          chmod +x "$PKG/instalar.sh" "$PKG/voicelab"
+          cp INSTALAR.md "$PKG/LEIA-ME.md"
+          echo "${GITHUB_SHA::7}" > "$PKG/VERSAO.txt"
+          ditto -c -k --sequesterRsrc --keepParent "$PKG" "$PKG.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.PKG }}
+          path: ${{ env.PKG }}.zip
+
+      - name: Publicar na release mac-latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete "$RELEASE_TAG" --cleanup-tag --yes || true
+          gh release create "$RELEASE_TAG" "$PKG.zip" \
+            --target "$GITHUB_SHA" \
+            --title "NotepadNext para Mac (${GITHUB_SHA::7})" \
+            --notes "Compilado do commit ${GITHUB_SHA} em $(date -u +%Y-%m-%d). Para instalar, veja INSTALAR.md."
