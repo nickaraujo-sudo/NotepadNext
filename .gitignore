@@ -71,3 +71,6 @@ __cmake_systeminformation
 .ninja_lock
 .ninja_log
 build.ninja
+
+# Swift Package Manager (voicelab)
+tools/voicelab/.build/
