@@ -18,9 +18,17 @@ Meeting Assistant). Pode pedir a senha do Mac para o `voicelab`.
 
 ## De onde vem o zip
 
-O branch `notepadnext-v0.3` é a fonte única do app. A cada push nele, o GitHub Actions
-(`.github/workflows/mac-release.yml`) compila o app e o `voicelab` e substitui o zip da release
-`mac-latest`. O arquivo `VERSAO.txt` dentro do zip diz de qual commit ele veio.
+O branch `notepadnext-v0.3` é a fonte única do app. Para gerar e publicar uma nova versão,
+no Mac de desenvolvimento:
+
+```bash
+cd ~/NotepadNext && git pull
+./scripts/empacotar-mac.sh --publicar
+```
+
+O script compila o app e o `voicelab`, monta o zip e substitui o da release `mac-latest`.
+O arquivo `VERSAO.txt` dentro do zip diz de qual commit ele veio. (Também existe o workflow
+manual `.github/workflows/mac-release.yml`, que faz o mesmo nos Macs do GitHub quando há fila.)
 
 ## Primeira gravação
 

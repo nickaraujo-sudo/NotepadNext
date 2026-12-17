@@ -1,11 +1,10 @@
 name: NotepadNext para Mac (zip + instalador)
 
 # Compila o app e o voicelab num Mac da GitHub e publica o zip na release "mac-latest".
-# Roda a cada push no branch principal do app ou manualmente (Actions ▸ Run workflow).
+# Só roda manualmente (Actions ▸ Run workflow): os Macs Apple Silicon do GitHub
+# costumam ficar sem capacidade. O caminho normal é scripts/empacotar-mac.sh no Mac.
 
 on:
-  push:
-    branches: [notepadnext-v0.3]
   workflow_dispatch:
 
 permissions:
